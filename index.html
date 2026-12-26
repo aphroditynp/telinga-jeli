@@ -136,6 +136,7 @@ const say=t=>{$("msg").textContent=t;if(net)$("lobbyMsg").textContent=t};
 
 /* ---------- Musik ---------- */
 // JSONP: API ini mendukungnya, dan tetap jalan saat berkas dibuka langsung.
+// Jangan kirim media=music: di iPhone, iTunes mengalihkannya ke aplikasi Apple Music (musics://).
 function itunes(path,params){return new Promise((ok,no)=>{
   const cb="cb"+Math.random().toString(36).slice(2), s=document.createElement("script");
   const done=()=>{clearTimeout(t);s.remove();window[cb]=()=>{}};
@@ -148,7 +149,7 @@ function itunes(path,params){return new Promise((ok,no)=>{
 function unique(list){const seen=new Set();return list.filter(t=>{const k=norm(clean(t.trackName));return k&&!seen.has(k)&&seen.add(k)})}
 async function tracksOf(p){
   if(cache.has(p.key))return cache.get(p.key);
-  let list=await itunes(p.id?"lookup":"search",p.id?{id:p.id,entity:"song",limit:"200"}:{term:p.name,media:"music",entity:"song",attribute:"artistTerm",limit:"150"});
+  let list=await itunes(p.id?"lookup":"search",p.id?{id:p.id,entity:"song",limit:"200"}:{term:p.name,entity:"song",attribute:"artistTerm",limit:"150"});
   list=list.filter(t=>https(t.previewUrl)&&t.trackName&&t.artistName);
   if(!p.id){const k=norm(p.name), exact=unique(list.filter(t=>norm(t.artistName)===k));
     list=exact.length>=8?exact:list.filter(t=>norm(t.artistName).includes(k))}
@@ -187,7 +188,7 @@ async function findAlbum(){
   const term=$("term").value.trim(); if(!term)return say("Ketik nama album atau artisnya dulu.");
   say("Mencari album…");
   try{
-    const list=(await itunes("search",{term,media:"music",entity:"album",limit:"25"})).filter(a=>a.collectionId&&a.trackCount>=4).slice(0,8);
+    const list=(await itunes("search",{term,entity:"album",limit:"25"})).filter(a=>a.collectionId&&a.trackCount>=4).slice(0,8);
     $("albums").replaceChildren(...list.map(a=>{
       const b=el("button"),img=el("img"),d=el("div",a.collectionName);
       b.pick={key:"b:"+a.collectionId,id:a.collectionId,name:a.collectionName,label:`${a.collectionName} (album)`};
