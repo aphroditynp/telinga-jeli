@@ -140,6 +140,8 @@ const https=u=>typeof u==="string"&&u.startsWith("https://")?u:"";
 const show=id=>["home","lobby","game","end"].forEach(x=>$(x).hidden=x!==id);
 const say=t=>{$("msg").textContent=t;if(net)$("lobbyMsg").textContent=t};
 
+// Playlist Apple Music tidak bisa dibaca langsung oleh gim, jadi nomor lagunya disalin ke sini.
+const SAVED=[{key:"s:4JomXK2FJR4DGYN",apple:"pl.u-4JomXK2FJR4DGYN",name:"basal",label:"basal (playlist)",id:"1793295104,1481804589,1691585282,1481804271,1737266884,1737266634,1737267776,1749943602,1481804592,1737268506,1694217959,1481804436,1481804442,1481804444,1737266472,1737267049,1481804581,1737268095,1793295361,1519888141,1737267068,1737267234,1737267617,1737267355,1737267639,1737268067,1737268272,1737268494,1712852374,1612160414,1612160407,1886640756,1551289926,1688588352,1494665103,1494665100,1563683845,1481804578,1521368247,1694217962,1694217964,1461737327,1456264904,1508553387,1793295106,1694217969,1694217703,1793295099,1694217176,1694217175,1447900534,1694217949,1519746916,1760139480,1760139080,1436190253,1436190256,1484462763,1436190251,1760138806,1436190252,1760139225,1641064848,1615935366,1489230146,1760139220,1760139686,6767109577,1757381860,1556378903,1575191147,1808657965,1556378914,1854308408,1808657975,1575191440,1763773203,1808657977,1575191455"}];
 const MODES={
   classic:["Klasik","Satu lagu, empat pilihan jawaban."],
   mashup:["Mashup kiri-kanan","Dua lagu diputar bersamaan, satu di kiri dan satu di kanan. Tebak keduanya. Pakai earphone atau speaker stereo."],
@@ -254,6 +256,9 @@ const listPick=d=>({key:"p:"+d.id,playlist:d.id,name:d.title,label:`${d.title} (
 async function findList(){
   const term=$("term").value.trim(); if(!term)return say("Ketik nama playlist atau tempel tautan Deezer dulu.");
   const id=/deezer\.com\/.*playlist\/(\d+)/i.exec(term)?.[1];
+  const saved=SAVED.find(x=>term.includes(x.apple));
+  if(saved){if(!has(saved))toggle(saved);$("term").value="";return}
+  if(/music\.apple\.com/i.test(term))return say("Playlist Apple Music ini belum dipasang di gim. Pakai playlist Deezer, atau cari lewat nama playlist.");
   if(!id&&/^https?:/i.test(term))return say("Tautan ini belum didukung. Pakai tautan lengkap deezer.com/playlist/…, atau cari lewat nama playlist.");
   say("Mencari playlist…");
   try{
@@ -573,6 +578,7 @@ $("copy").onclick=async()=>{
   try{await navigator.clipboard.writeText(text);$("copy").textContent="Tersalin"}catch{$("copy").textContent="Gagal, salin kodenya manual"}
   setTimeout(()=>$("copy").textContent="Salin undangan",2000)};
 {const b=el("button","Acak 4 artis");b.onclick=()=>{picks=shuffle(PRESETS).slice(0,4).map(artist);say("");drawPicks()};$("presets").append(b)}
+SAVED.forEach(p=>{const b=el("button",p.label);b.pick=p;b.onclick=()=>toggle(p);$("presets").append(b)});
 PRESETS.forEach(n=>{const b=el("button",n);b.pick=artist(n);b.onclick=()=>toggle(b.pick);$("presets").append(b)});
 drawPicks(); if(/^#[A-Z0-9]{5}$/i.test(location.hash))$("codeIn").value=location.hash.slice(1).toUpperCase();
 addEventListener("pagehide",()=>net?.peer?.destroy());
