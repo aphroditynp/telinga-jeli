@@ -14,10 +14,10 @@ h1{font-size:clamp(44px,11vw,76px);color:var(--green)}
 h2{font-size:30px}
 [hidden]{display:none!important}
 label,.label{display:block;font-weight:700;margin:26px 0 8px}
-input{width:100%;padding:13px;font:inherit;color:inherit;background:#fffaf0;border:2px solid var(--ink);border-radius:6px}
+input,select{width:100%;padding:13px;font:inherit;color:inherit;background:#fffaf0;border:2px solid var(--ink);border-radius:6px}
 button{font:inherit;font-weight:700;color:inherit;cursor:pointer;background:#fffaf0;border:2px solid var(--ink);border-radius:6px;padding:12px 16px;min-height:48px}
 button:hover:not(:disabled){background:var(--mustard)}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--tomato);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--tomato);outline-offset:2px}
 button:disabled{cursor:default}
 .main{background:var(--green);color:#fff}
 .main:hover:not(:disabled){background:#154c38}
@@ -50,6 +50,12 @@ button[aria-pressed=true]{background:var(--mustard)}
 #albums span{font-weight:400}
 #code{font:700 54px Rockwell,Georgia,serif;letter-spacing:.12em;color:var(--green);margin:4px 0}
 #board{margin:0 0 16px;font-size:17px}#board li{padding:7px 0}
+#recap details{border:2px solid var(--ink);border-radius:6px;background:#fffaf0;margin-top:10px;padding:0 14px}
+#recap summary{cursor:pointer;padding:13px 0;font-weight:700;overflow-wrap:anywhere}
+#recap ol{font-size:17px;margin:0}
+#recap li{display:grid;grid-template-columns:2em 1fr auto;gap:2px 10px;border:0;border-top:1px solid var(--line)}
+#recap li small{grid-column:2/-1;margin:0;font-size:15px}
+#recap .yes{color:var(--green)}#recap .no{color:#a02c13}
 </style>
 </head>
 <body><main>
@@ -69,6 +75,8 @@ button[aria-pressed=true]{background:var(--mustard)}
     <div class="row" id="presets"></div>
     <div class="label" id="count"></div>
     <div class="row" id="chosen"></div>
+    <label for="amount">Jumlah lagu per gim</label>
+    <select id="amount"><option>5<option selected>10<option>15<option>20<option>30<option>50</select>
   </div></div>
   <p id="msg" role="status"></p>
   <h2 class="sec">Main di perangkat ini</h2>
@@ -107,10 +115,11 @@ button[aria-pressed=true]{background:var(--mustard)}
 <section id="end" hidden>
   <h2 id="result"></h2><p id="best"></p><ol id="ranking"></ol>
   <div class="row"><button class="main" id="again">Main lagi</button><button id="back">Ganti musik</button></div>
+  <h2 class="sec">Rekap jawaban</h2><div id="recap"></div>
 </section>
 </main>
 <script>
-const $=id=>document.getElementById(id), LIMIT=15, ARC=502.65, MAXPICK=8, ONLINE_ROUNDS=10, MAXPEOPLE=10;
+const $=id=>document.getElementById(id), LIMIT=15, ARC=502.65, MAXPICK=8, MAXPEOPLE=10;
 const PRESETS=["Tulus","Sheila On 7","Dewa 19","Raisa","NOAH","Bernadya","Hindia","Taylor Swift","Bruno Mars","Coldplay"];
 const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const audio=new Audio(); let g=null, net=null, timer=null, session=0, loading=false, picks=[];
@@ -236,26 +245,39 @@ function points(p,right,left){
 const ranked=list=>[...list].sort((a,b)=>b.score-a.score);
 const rows=(list,f)=>ranked(list).map(p=>{const l=el("li");l.append(el("span",p.name+(p.on===false?" (keluar)":"")),el("strong",f(p)));return l});
 function stop(){session++;clearInterval(timer);audio.pause()}
-function showEnd(players){
+const amount=()=>+$("amount").value;
+// songs: [{options, right, answers: {kunciPemain: indeks jawaban, -1 = tidak dijawab}}]
+function drawRecap(players,songs,mine){
+  $("recap").replaceChildren(...ranked(players).map(p=>{
+    const got=songs.map((s,i)=>({s,n:i+1,c:s.answers[p.k]})).filter(x=>Number.isInteger(x.c));
+    const yes=got.filter(x=>x.c===x.s.right).length, none=got.filter(x=>x.c<0).length;
+    const d=el("details"), list=el("ol"); d.open=players.length===1||p.k===mine;
+    d.append(el("summary",`${p.name}: ${yes} benar, ${got.length-yes-none} salah`+(none?`, ${none} tidak dijawab`:"")),list);
+    list.append(...got.map(({s,n,c})=>{const ok=c===s.right, l=el("li"), v=el("strong",ok?"Benar":c<0?"Tidak dijawab":"Salah");
+      v.className=ok?"yes":"no"; l.append(el("span",n+"."),el("span",s.options[s.right]),v);
+      if(!ok&&c>=0)l.append(el("small",`Dijawab: ${s.options[c]}`)); return l}));
+    return d}));
+}
+function showEnd(players,songs,mine){
   stop(); const r=ranked(players), top=r.filter(p=>p.score===r[0].score);
   $("result").textContent=r.length===1?`Skormu ${r[0].score}`:top.length>1?`Seri: ${top.map(p=>p.name).join(" dan ")}`:`${r[0].name} menang!`;
-  $("ranking").replaceChildren(...rows(r,p=>p.score)); $("best").textContent=""; $("again").hidden=$("back").hidden=false; show("end");
+  $("ranking").replaceChildren(...rows(r,p=>p.score)); $("best").textContent=""; drawRecap(players,songs,mine); $("again").hidden=$("back").hidden=false; show("end");
 }
 
 /* ---------- Main di satu perangkat ---------- */
 async function startLocal(){
   const pool=await prepare(); if(!pool)return show("home");
   const names=[...new Set($("players").value.split(",").map(s=>s.trim()).filter(Boolean))].slice(0,6);
-  const players=(names.length?names:["Kamu"]).map(n=>({name:n,score:0,streak:0,half:true}));
-  const rounds=Math.floor(Math.min(pool.length,(players.length===1?8:5)*players.length)/players.length)*players.length;
+  const players=(names.length?names:["Kamu"]).map((n,k)=>({k,name:n,score:0,streak:0,half:true}));
+  const rounds=Math.floor(Math.min(pool.length,Math.max(amount(),players.length))/players.length)*players.length;
   if(!rounds)return say("Lagunya tidak cukup untuk semua pemain."),show("home");
-  g={pool,queue:[...pool],players,rounds,i:0,key:picks.map(p=>p.key).sort().join("|")}; show("game"); round();
+  g={pool,queue:[...pool],players,rounds,i:0,songs:[],short:pool.length<amount(),key:picks.map(p=>p.key).sort().join("|")+"#"+rounds}; show("game"); round();
 }
 function round(){
   clearInterval(timer); const id=++session, p=g.players[g.i%g.players.length], t=g.queue.shift();
   if(!t)return finish();
   const o=makeOptions(t,g.pool), turn=g.players.length>1?`Giliran ${p.name}. `:"";
-  Object.assign(g,{track:t,p,right:o.right,open:false,left:LIMIT});
+  Object.assign(g,{track:t,p,right:o.right,options:o.options,open:false,left:LIMIT});
   drawRound(g.i+1,g.rounds,o.options,answer);
   $("score").textContent=`${p.name}: ${p.score}`; $("state").textContent=turn+"Memuat lagu…";
   $("half").hidden=!p.half; $("half").disabled=true;
@@ -266,15 +288,17 @@ function round(){
 function answer(c){
   if(!g?.open)return; g.open=false;
   const p=g.p, ok=c===g.right, pts=points(p,ok,g.left); reveal(g.right,c,g.track);
+  g.songs.push({options:g.options,right:g.right,answers:{[p.k]:c}});
   $("state").textContent=ok?`Benar! +${pts}`+(p.streak>1?`, ${p.streak} beruntun`:""):c<0?"Waktu habis.":"Belum tepat.";
   $("score").textContent=`${p.name}: ${p.score}`; g.i++;
   $("next").textContent=g.i<g.rounds?"Lanjut":"Lihat hasil"; $("next").hidden=false;
   $("next").onclick=()=>g.i<g.rounds?round():finish(); $("next").focus();
 }
 function finish(){
-  showEnd(g.players); const best=ranked(g.players)[0].score, k="telinga-jeli:"+g.key; let old=0;
+  showEnd(g.players,g.songs); const best=ranked(g.players)[0].score, k="telinga-jeli:"+g.key; let old=0;
   try{old=+localStorage.getItem(k)||0;if(best>old)localStorage.setItem(k,best)}catch{}
   $("best").textContent=best>old?"Rekor baru untuk pilihan musik ini!":`Rekor pilihan musik ini: ${old}`;
+  if(g.short)$("best").textContent+=` Hanya ${g.pool.length} lagu yang tersedia dari pilihan ini.`;
 }
 
 /* ---------- Online: tuan rumah mengatur gim, pemain lain terhubung langsung ---------- */
@@ -303,7 +327,7 @@ async function enter(host){
   host?openRoom(n,peer):joinRoom(n,peer);
 }
 function openRoom(n,peer){
-  n.links=new Map(); n.people=new Map([["host",{id:"host",name:n.name,score:0,streak:0,on:true}]]);
+  n.links=new Map(); n.nextKey=1; n.people=new Map([["host",{id:"host",k:0,name:n.name,score:0,streak:0,on:true}]]);
   peer.on("open",()=>{if(net!==n||n.ready)return;n.ready=true;clearTimeout(n.wait);netSay("");$("lobbyPick").append($("picker"));sendLobby()});
   peer.on("connection",c=>{
     c.on("data",m=>{if(net===n&&m&&typeof m==="object"){c.seen=Date.now();hostGet(c.peer,m,c)}});
@@ -323,8 +347,8 @@ function joinRoom(n,peer){
 const post=(c,m)=>{try{if(c.open)c.send(m)}catch{}};
 function toHost(m){net.host?hostGet("host",m):post(net.link,m)}
 function toAll(m){for(const c of net.links.values())post(c,m);onMsg(m)}
-const roster=()=>[...net.people.values()].map(({id,name,score,on,gain})=>({id,name,score,on,gain:gain||0}));
-const lobbyMsg=()=>({t:"lobby",people:roster().filter(p=>p.on),music:picks.map(p=>p.label)});
+const roster=()=>[...net.people.values()].map(({id,k,name,score,on,gain})=>({id,k,name,score,on,gain:gain||0}));
+const lobbyMsg=()=>({t:"lobby",people:roster().filter(p=>p.on),music:picks.map(p=>p.label),amount:amount()});
 function sendLobby(){if(net.ready&&!net.game)toAll(lobbyMsg())}
 function drop(id,c){
   if(net.links.get(id)!==c)return; net.links.delete(id); c.close();
@@ -339,7 +363,7 @@ function hostGet(id,m,c){
     const gone=[...n.people.values()].find(p=>!p.on&&p.name===base); // masuk lagi: skor dipulihkan
     if(gone)n.people.delete(gone.id);
     while([...n.people.values()].some(p=>p.name===name))name=`${base} ${k++}`;
-    n.links.set(id,c); n.people.set(id,{id,name,score:gone?.score||0,streak:0,on:true});
+    n.links.set(id,c); n.people.set(id,{id,k:gone?gone.k:n.nextKey++,name,score:gone?.score||0,streak:0,on:true});
     post(c,{t:"you",id}); if(r)post(c,{...lobbyMsg(),busy:true});else sendLobby(); return;
   }
   const p=n.people.get(id); if(!p||!r||m.r!==r.n)return;
@@ -352,13 +376,13 @@ async function hostStart(){
   const n=net; if(!n?.host||n.game&&n.game.phase!=="end")return;
   const pool=await prepare(); if(net!==n)return; if(!pool)return n.game?toLobby():undefined;
   for(const [id,p] of n.people){if(!p.on)n.people.delete(id);else Object.assign(p,{score:0,streak:0,gain:0})}
-  n.game={pool,queue:[...pool],i:0,n:0,total:Math.min(ONLINE_ROUNDS,pool.length)}; hostRound();
+  n.game={pool,queue:[...pool],i:0,n:0,songs:[],total:Math.min(amount(),pool.length)}; hostRound();
 }
 function toLobby(){net.game=null;for(const [id,p] of net.people)if(!p.on)net.people.delete(id);sendLobby()}
 function hostRound(){
   const r=net.game; clearTimeout(net.wait); const t=r.queue.shift(); if(!t)return hostEnd();
   const o=makeOptions(t,r.pool);
-  Object.assign(r,{n:r.n+1,track:t,right:o.right,phase:"load",ready:new Set(),answers:new Map(),cast:new Set([...net.people.values()].filter(p=>p.on).map(p=>p.id))});
+  Object.assign(r,{n:r.n+1,track:t,right:o.right,options:o.options,phase:"load",ready:new Set(),answers:new Map(),cast:new Set([...net.people.values()].filter(p=>p.on).map(p=>p.id)),keys:new Map([...net.people.values()].filter(p=>p.on).map(p=>[p.id,p.k]))});
   net.wait=setTimeout(hostGo,7000);
   toAll({t:"load",r:r.n,no:r.i+1,total:r.total,url:t.previewUrl,options:o.options});
 }
@@ -369,12 +393,15 @@ function checkAnswers(){if(net.game?.phase==="play"&&allIn(net.game.answers))hos
 function hostResult(){
   const r=net.game; clearTimeout(net.wait); r.phase="result"; r.i++;
   for(const p of net.people.values()){const a=r.answers.get(p.id);p.gain=points(p,a?.c===r.right,a?.left||0)}
+  r.songs.push({options:r.options,right:r.right,answers:Object.fromEntries([...r.keys].map(([id,k])=>[k,r.answers.get(id)?.c??-1]))});
   const {trackName,artistName,artworkUrl100,trackViewUrl}=r.track;
   net.wait=setTimeout(hostNext,8000);
   toAll({t:"result",r:r.n,right:r.right,track:{trackName,artistName,artworkUrl100,trackViewUrl},people:roster(),last:r.i>=r.total});
 }
 function hostNext(){const r=net?.game;if(r?.phase!=="result")return;r.i<r.total?hostRound():hostEnd()}
-function hostEnd(){clearTimeout(net.wait);net.game.phase="end";toAll({t:"end",people:roster()})}
+function hostEnd(){clearTimeout(net.wait);net.game.phase="end";
+  net.game.songs.forEach((song,i)=>toAll({t:"song",i,song})); // satu per satu: ukuran pesan PeerJS terbatas
+  toAll({t:"end",people:roster()})}
 
 // Pesan yang diterima setiap pemain, termasuk tuan rumah.
 function onMsg(m){
@@ -384,7 +411,7 @@ function onMsg(m){
   else if(m.t==="lobby"){
     if(!$("game").hidden||!$("end").hidden)stop();
     $("code").textContent=n.code; $("people").replaceChildren(...people.map(p=>{const l=el("li",p.name);if(p.id==="host")l.append(el("span","Tuan rumah"));return l}));
-    $("go").hidden=!n.host; $("music").hidden=n.host; $("music").textContent=m.music?.length?`Musik: ${m.music.join(", ")}`:"Tuan rumah sedang memilih musik.";
+    $("go").hidden=!n.host; $("music").hidden=n.host; $("music").textContent=m.music?.length?`Musik: ${m.music.join(", ")}. ${Number(m.amount)||10} lagu per gim.`:"Tuan rumah sedang memilih musik.";
     if(!n.host)$("lobbyMsg").textContent=m.busy?"Gim sedang berjalan. Kamu ikut mulai lagu berikutnya.":"Menunggu tuan rumah memulai gim.";
     show("lobby");
   }
@@ -407,8 +434,9 @@ function onMsg(m){
     $("board").replaceChildren(...rows(people,p=>`${p.score}${p.gain?` (+${p.gain})`:""}`));
     $("next").hidden=!n.host; $("next").textContent=m.last?"Lihat hasil":"Lanjut"; $("next").onclick=hostNext;
   }
+  else if(m.t==="song"&&Array.isArray(m.song?.options)&&m.song.answers){if(m.i===0)n.songs=[];(n.songs||=[]).push(m.song)}
   else if(m.t==="end"&&people.length){
-    showEnd(people); $("again").hidden=$("back").hidden=!n.host; if(!n.host)$("best").textContent="Menunggu tuan rumah memulai gim lagi.";
+    showEnd(people,n.songs||[],mine?.k); $("again").hidden=$("back").hidden=!n.host; if(!n.host)$("best").textContent="Menunggu tuan rumah memulai gim lagi.";
   }
 }
 function onlinePick(c){
@@ -427,6 +455,7 @@ $("again").onclick=()=>net?hostStart():startLocal();
 $("local").onclick=startLocal; $("go").onclick=hostStart; $("leave").onclick=()=>leave();
 $("create").onclick=()=>enter(true); $("join").onsubmit=e=>{e.preventDefault();enter(false)};
 $("search").onsubmit=e=>{e.preventDefault();addArtist()}; $("findAlbum").onclick=findAlbum;
+$("amount").onchange=()=>{if(net?.host)sendLobby()};
 $("copy").onclick=async()=>{
   const web=location.protocol==="https:", text=`Main Telinga Jeli yuk! Kode ruang: ${net.code}`+(web?`\n${location.href.split("#")[0]}#${net.code}`:"");
   try{await navigator.clipboard.writeText(text);$("copy").textContent="Tersalin"}catch{$("copy").textContent="Gagal, salin kodenya manual"}
