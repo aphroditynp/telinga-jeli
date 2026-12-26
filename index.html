@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telinga Jeli</title>
+<style>
+:root{--paper:#f3ead7;--ink:#1f2a24;--green:#1f6b4f;--tomato:#c93f22;--mustard:#e8b23a;--line:#1f2a2433}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 "Avenir Next","Trebuchet MS",sans-serif}
+main{max-width:660px;margin:auto;padding:28px 20px 60px}
+h1,h2{font-family:Rockwell,"Roboto Slab",Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(44px,11vw,76px);color:var(--green)}
+h2{font-size:30px}
+[hidden]{display:none!important}
+label,.label{display:block;font-weight:700;margin:26px 0 8px}
+input{width:100%;padding:13px;font:inherit;color:inherit;background:#fffaf0;border:2px solid var(--ink);border-radius:6px}
+button{font:inherit;font-weight:700;color:inherit;cursor:pointer;background:#fffaf0;border:2px solid var(--ink);border-radius:6px;padding:12px 16px;min-height:48px}
+button:hover:not(:disabled){background:var(--mustard)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--tomato);outline-offset:2px}
+button:disabled{cursor:default}
+.main{background:var(--green);color:#fff}
+.main:hover:not(:disabled){background:#154c38}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row input{flex:1 1 220px}
+#msg{color:#a02c13;font-weight:700;min-height:1.5em;margin:12px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.dial{width:210px;height:210px;margin:26px auto;position:relative}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial circle{fill:none;stroke-width:22;stroke:var(--line);stroke-dasharray:3.2 5}
+.dial .mask{stroke:#fff;stroke-dasharray:502.65}
+.dial .on{stroke:var(--tomato)}
+.dial b{position:absolute;inset:0;display:grid;place-items:center;font:700 44px Rockwell,Georgia,serif;font-variant-numeric:tabular-nums}
+#options{display:grid;gap:10px}
+#options button{text-align:left;overflow-wrap:anywhere}
+#options .right{background:var(--green);color:#fff}
+#options .wrong{background:var(--tomato);color:#fff}
+#options .gone{opacity:.3;text-decoration:line-through}
+#reveal{display:flex;gap:14px;align-items:center;margin:20px 0}
+#reveal img{width:76px;height:76px;border-radius:4px}
+.tools{margin-top:16px;justify-content:space-between}
+ol{padding:0;list-style:none;font-size:20px}
+li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+a{color:var(--green)}
+small{display:block;margin-top:34px}
+h2.sec{font-size:24px;margin:38px 0 4px;border-top:2px solid var(--ink);padding-top:20px}
+button[aria-pressed=true]{background:var(--mustard)}
+#albums button{display:flex;gap:12px;align-items:center;text-align:left;width:100%;margin-top:8px;overflow-wrap:anywhere}
+#albums img{width:46px;height:46px;border-radius:3px}
+#albums span{font-weight:400}
+#code{font:700 54px Rockwell,Georgia,serif;letter-spacing:.12em;color:var(--green);margin:4px 0}
+#board{margin:0 0 16px;font-size:17px}#board li{padding:7px 0}
+</style>
+</head>
+<body><main>
+<section id="home">
+  <h1>Telinga Jeli</h1>
+  <p>Dengar cuplikannya, tebak judulnya. Makin cepat, makin besar poinnya.</p>
+  <div id="homePick"><div id="picker">
+    <h2 class="sec">Pilih musik</h2>
+    <p>Boleh campur beberapa artis dan album, sampai 8 pilihan.</p>
+    <form id="search">
+      <label for="term">Nama artis atau album</label>
+      <input id="term" maxlength="80" autocomplete="off">
+      <div class="row" style="margin-top:10px"><button>Tambah artis</button><button type="button" id="findAlbum">Cari album</button></div>
+    </form>
+    <div id="albums"></div>
+    <div class="label">Pilihan cepat</div>
+    <div class="row" id="presets"></div>
+    <div class="label" id="count"></div>
+    <div class="row" id="chosen"></div>
+  </div></div>
+  <p id="msg" role="status"></p>
+  <h2 class="sec">Main di perangkat ini</h2>
+  <label for="players">Nama pemain</label>
+  <input id="players" placeholder="Contoh: Ani, Budi, Citra" maxlength="120">
+  <p>Pisahkan dengan koma untuk main bergiliran, sampai 6 orang. Kosongkan untuk main sendiri.</p>
+  <button class="main" id="local">Mulai main</button>
+  <h2 class="sec">Main online bareng teman</h2>
+  <label for="nick">Namamu</label>
+  <input id="nick" maxlength="20">
+  <div class="row" style="margin-top:14px"><button class="main" id="create">Buat ruang</button></div>
+  <form id="join"><label for="codeIn">Punya kode ruang?</label>
+  <div class="row"><input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="5 huruf atau angka"><button>Gabung</button></div></form>
+  <p id="netMsg" role="status" style="color:#a02c13;font-weight:700"></p>
+  <small>Cuplikan lagu disediakan oleh iTunes. Main online menghubungkan perangkat pemain secara langsung, jadi alamat IP bisa terlihat oleh sesama pemain. Bagikan kode hanya ke orang yang kamu kenal.</small>
+</section>
+<section id="lobby" hidden>
+  <div class="bar"><strong>Ruang online</strong><button id="leave">Keluar</button></div>
+  <div class="label">Kode ruang</div><p id="code"></p>
+  <button id="copy">Salin undangan</button>
+  <div class="label">Pemain</div><ol id="people"></ol>
+  <p id="music"></p>
+  <div id="lobbyPick"></div>
+  <p id="lobbyMsg" role="status" style="font-weight:700"></p>
+  <button class="main" id="go">Mulai gim</button>
+</section>
+<section id="game" hidden>
+  <div class="bar"><span id="progress"></span><strong id="score"></strong><button id="quit">Keluar</button></div>
+  <div class="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><mask id="m"><circle class="mask" id="arc" cx="100" cy="100" r="80"/></mask></defs><circle cx="100" cy="100" r="80"/><circle class="on" cx="100" cy="100" r="80" mask="url(#m)"/></svg><b id="clock"></b></div>
+  <p id="state" role="status" style="text-align:center;font-weight:700"></p>
+  <div id="options"></div>
+  <div id="reveal" hidden><img id="cover" alt=""><div><strong id="song"></strong><br><span id="by"></span><br><a id="store" target="_blank" rel="noopener">Dengar di Apple Music</a></div></div>
+  <ol id="board"></ol>
+  <div class="row tools"><button id="half">Buang 2 jawaban</button><button id="next" class="main" hidden>Lanjut</button></div>
+</section>
+<section id="end" hidden>
+  <h2 id="result"></h2><p id="best"></p><ol id="ranking"></ol>
+  <div class="row"><button class="main" id="again">Main lagi</button><button id="back">Ganti musik</button></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), LIMIT=15, ARC=502.65, MAXPICK=8, ONLINE_ROUNDS=10, MAXPEOPLE=10;
+const PRESETS=["Tulus","Sheila On 7","Dewa 19","Raisa","NOAH","Bernadya","Hindia","Taylor Swift","Bruno Mars","Coldplay"];
+const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+const audio=new Audio(); let g=null, net=null, timer=null, session=0, loading=false, picks=[];
+const cache=new Map();
+
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+const clean=s=>s.replace(/\s*[\(\[].*?[\)\]]/g,"").replace(/\s+-\s+.*$/,"").trim()||s;
+const https=u=>typeof u==="string"&&u.startsWith("https://")?u:"";
+const show=id=>["home","lobby","game","end"].forEach(x=>$(x).hidden=x!==id);
+const unlock=()=>{audio.onplaying=audio.onerror=audio.oncanplay=null;audio.src=SILENT;audio.play().catch(()=>{})};
+const say=t=>{$("msg").textContent=t;if(net)$("lobbyMsg").textContent=t};
+
+/* ---------- Musik ---------- */
+// JSONP: API ini mendukungnya, dan tetap jalan saat berkas dibuka langsung.
+function itunes(path,params){return new Promise((ok,no)=>{
+  const cb="cb"+Math.random().toString(36).slice(2), s=document.createElement("script");
+  const done=()=>{clearTimeout(t);s.remove();window[cb]=()=>{}};
+  const t=setTimeout(()=>{done();no(Error("timeout"))},12000);
+  window[cb]=d=>{done();ok(d.results||[])};
+  s.onerror=()=>{done();no(Error("network"))};
+  s.src=`https://itunes.apple.com/${path}?`+new URLSearchParams({...params,country:"ID",callback:cb});
+  document.head.append(s);
+})}
+function unique(list){const seen=new Set();return list.filter(t=>{const k=norm(clean(t.trackName));return k&&!seen.has(k)&&seen.add(k)})}
+async function tracksOf(p){
+  if(cache.has(p.key))return cache.get(p.key);
+  let list=await itunes(p.id?"lookup":"search",p.id?{id:p.id,entity:"song",limit:"200"}:{term:p.name,media:"music",entity:"song",attribute:"artistTerm",limit:"150"});
+  list=list.filter(t=>https(t.previewUrl)&&t.trackName&&t.artistName);
+  if(!p.id){const k=norm(p.name), exact=unique(list.filter(t=>norm(t.artistName)===k));
+    list=exact.length>=8?exact:list.filter(t=>norm(t.artistName).includes(k))}
+  list=unique(list); cache.set(p.key,list); return list;
+}
+// Giliran per sumber supaya artis dengan katalog besar tidak mendominasi.
+async function getPool(){
+  const lists=await Promise.all(shuffle(picks).map(async p=>shuffle(await tracksOf(p))));
+  const mixed=[]; for(let i=0;lists.some(l=>i<l.length);i++)for(const l of lists)if(l[i])mixed.push(l[i]);
+  return unique(mixed);
+}
+const artist=name=>({key:"a:"+norm(name),name,label:name});
+const has=p=>picks.some(x=>x.key===p.key);
+function toggle(p){
+  if(has(p))picks=picks.filter(x=>x.key!==p.key);
+  else if(picks.length>=MAXPICK)return say(`Maksimal ${MAXPICK} pilihan. Hapus salah satu dulu.`);
+  else picks.push(p);
+  say(""); drawPicks();
+}
+function drawPicks(){
+  $("count").textContent=picks.length?`Dipilih (${picks.length})`:"Belum ada yang dipilih";
+  $("chosen").replaceChildren(...picks.map(p=>{const b=el("button",p.label+" ✕");b.setAttribute("aria-label","Hapus "+p.label);b.onclick=()=>toggle(p);return b}));
+  for(const b of [...$("presets").children,...$("albums").children])if(b.pick)b.setAttribute("aria-pressed",has(b.pick));
+  if(net?.host)sendLobby();
+}
+async function addArtist(){
+  const name=$("term").value.trim(); if(!name)return say("Ketik nama artis dulu."),false;
+  const p=artist(name); if(has(p)){$("term").value="";return true}
+  say("Mencari artis…");
+  try{const n=(await tracksOf(p)).length;
+    if(!n)return say(`Lagu dari “${name}” tidak ditemukan.`),false;
+    if(!has(p))toggle(p); $("term").value=""; return has(p);
+  }catch{say("Pencarian gagal. Periksa internet, lalu coba lagi.");return false}
+}
+async function findAlbum(){
+  const term=$("term").value.trim(); if(!term)return say("Ketik nama album atau artisnya dulu.");
+  say("Mencari album…");
+  try{
+    const list=(await itunes("search",{term,media:"music",entity:"album",limit:"25"})).filter(a=>a.collectionId&&a.trackCount>=4).slice(0,8);
+    $("albums").replaceChildren(...list.map(a=>{
+      const b=el("button"),img=el("img"),d=el("div",a.collectionName);
+      b.pick={key:"b:"+a.collectionId,id:a.collectionId,name:a.collectionName,label:`${a.collectionName} (album)`};
+      img.alt="";img.src=https(a.artworkUrl60);
+      d.append(el("br"),el("span",`${a.artistName}, ${a.trackCount} lagu`));b.append(img,d);b.onclick=()=>toggle(b.pick);return b}));
+    say(list.length?"":"Album tidak ditemukan."); drawPicks();
+  }catch{say("Pencarian gagal. Periksa internet, lalu coba lagi.")}
+}
+// Mengembalikan pool siap main, atau null jika ada masalah (pesan sudah ditampilkan).
+async function prepare(){
+  if(loading)return null; loading=true; unlock();
+  try{
+    if(!picks.length&&!($("term").value.trim()&&await addArtist())){if(!$("term").value.trim())say("Pilih minimal satu artis atau album.");return null}
+    say("Memuat lagu…"); const pool=await getPool();
+    if(pool.length<4){say("Lagunya kurang dari 4. Tambah artis atau album lain.");return null}
+    say(""); return pool;
+  }catch{say("Lagu gagal dimuat. Periksa internet, lalu coba lagi.");return null}
+  finally{loading=false}
+}
+function makeOptions(t,pool){
+  const many=new Set(pool.map(x=>x.artistName)).size>1;
+  const list=shuffle([t,...shuffle(pool.filter(x=>x!==t)).slice(0,3)]);
+  return {right:list.indexOf(t),options:list.map(c=>clean(c.trackName)+(many?`, ${c.artistName}`:""))};
+}
+
+/* ---------- Tampilan ronde, dipakai lokal dan online ---------- */
+function dial(left){$("clock").textContent=Math.ceil(left);$("arc").style.strokeDashoffset=ARC*(1-left/LIMIT)}
+function drawRound(n,total,options,onPick){
+  $("progress").textContent=`Lagu ${n}/${total}`; $("reveal").hidden=$("next").hidden=$("half").hidden=true; $("board").replaceChildren(); dial(LIMIT);
+  $("options").replaceChildren(...options.map((o,i)=>{const b=el("button",`${i+1}. ${o}`);b.disabled=true;b.onclick=()=>onPick(i);return b}));
+}
+function listen(id,onStart,onFail){
+  let begun=false;
+  const slow=setTimeout(()=>fail(),12000), fail=()=>{if(id===session&&!begun){begun=true;clearTimeout(slow);onFail()}};
+  audio.onerror=fail;
+  audio.onplaying=()=>{if(id!==session||begun)return;begun=true;clearTimeout(slow);for(const b of $("options").children)b.disabled=false;onStart()};
+  audio.play().catch(e=>{if(id===session&&e.name==="NotAllowedError"){clearTimeout(slow);
+    $("state").textContent="Browser menahan suara. Klik Putar.";$("next").textContent="Putar";$("next").hidden=false;
+    $("next").onclick=()=>{$("next").hidden=true;audio.play().catch(fail)}}});
+}
+function countdown(onTick,onEnd){
+  clearInterval(timer); const t0=performance.now();
+  timer=setInterval(()=>{const left=Math.max(0,LIMIT-(performance.now()-t0)/1000);onTick(left);dial(left);if(!left){clearInterval(timer);onEnd()}},60);
+}
+function reveal(right,chosen,t){
+  clearInterval(timer);
+  [...$("options").children].forEach((b,i)=>{b.disabled=true;if(i===right)b.classList.add("right");else if(i===chosen)b.classList.add("wrong")});
+  $("cover").src=https(t.artworkUrl100);$("song").textContent=t.trackName;$("by").textContent=t.artistName;$("store").href=https(t.trackViewUrl)||"#";
+  $("reveal").hidden=false;$("half").hidden=true;
+}
+function points(p,right,left){
+  if(!right){p.streak=0;return 0}
+  p.streak++; const pts=200+Math.round(left/LIMIT*800)+Math.min(p.streak-1,5)*50; p.score+=pts; return pts;
+}
+const ranked=list=>[...list].sort((a,b)=>b.score-a.score);
+const rows=(list,f)=>ranked(list).map(p=>{const l=el("li");l.append(el("span",p.name+(p.on===false?" (keluar)":"")),el("strong",f(p)));return l});
+function stop(){session++;clearInterval(timer);audio.pause()}
+function showEnd(players){
+  stop(); const r=ranked(players), top=r.filter(p=>p.score===r[0].score);
+  $("result").textContent=r.length===1?`Skormu ${r[0].score}`:top.length>1?`Seri: ${top.map(p=>p.name).join(" dan ")}`:`${r[0].name} menang!`;
+  $("ranking").replaceChildren(...rows(r,p=>p.score)); $("best").textContent=""; $("again").hidden=$("back").hidden=false; show("end");
+}
+
+/* ---------- Main di satu perangkat ---------- */
+async function startLocal(){
+  const pool=await prepare(); if(!pool)return show("home");
+  const names=[...new Set($("players").value.split(",").map(s=>s.trim()).filter(Boolean))].slice(0,6);
+  const players=(names.length?names:["Kamu"]).map(n=>({name:n,score:0,streak:0,half:true}));
+  const rounds=Math.floor(Math.min(pool.length,(players.length===1?8:5)*players.length)/players.length)*players.length;
+  if(!rounds)return say("Lagunya tidak cukup untuk semua pemain."),show("home");
+  g={pool,queue:[...pool],players,rounds,i:0,key:picks.map(p=>p.key).sort().join("|")}; show("game"); round();
+}
+function round(){
+  clearInterval(timer); const id=++session, p=g.players[g.i%g.players.length], t=g.queue.shift();
+  if(!t)return finish();
+  const o=makeOptions(t,g.pool), turn=g.players.length>1?`Giliran ${p.name}. `:"";
+  Object.assign(g,{track:t,p,right:o.right,open:false,left:LIMIT});
+  drawRound(g.i+1,g.rounds,o.options,answer);
+  $("score").textContent=`${p.name}: ${p.score}`; $("state").textContent=turn+"Memuat lagu…";
+  $("half").hidden=!p.half; $("half").disabled=true;
+  audio.src=t.previewUrl;
+  listen(id,()=>{g.open=true;$("half").disabled=false;$("state").textContent=turn+"Lagu apa ini?";
+    countdown(l=>g.left=l,()=>answer(-1))},round); // cuplikan rusak: ganti lagu
+}
+function answer(c){
+  if(!g?.open)return; g.open=false;
+  const p=g.p, ok=c===g.right, pts=points(p,ok,g.left); reveal(g.right,c,g.track);
+  $("state").textContent=ok?`Benar! +${pts}`+(p.streak>1?`, ${p.streak} beruntun`:""):c<0?"Waktu habis.":"Belum tepat.";
+  $("score").textContent=`${p.name}: ${p.score}`; g.i++;
+  $("next").textContent=g.i<g.rounds?"Lanjut":"Lihat hasil"; $("next").hidden=false;
+  $("next").onclick=()=>g.i<g.rounds?round():finish(); $("next").focus();
+}
+function finish(){
+  showEnd(g.players); const best=ranked(g.players)[0].score, k="telinga-jeli:"+g.key; let old=0;
+  try{old=+localStorage.getItem(k)||0;if(best>old)localStorage.setItem(k,best)}catch{}
+  $("best").textContent=best>old?"Rekor baru untuk pilihan musik ini!":`Rekor pilihan musik ini: ${old}`;
+}
+
+/* ---------- Online: tuan rumah mengatur gim, pemain lain terhubung langsung ---------- */
+const PREFIX="telinga-jeli-", netSay=t=>$("netMsg").textContent=t;
+function loadPeer(){return window.Peer?Promise.resolve():new Promise((ok,no)=>{
+  const s=el("script");s.src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";s.integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR";s.crossOrigin="anonymous";
+  s.onload=ok;s.onerror=()=>{s.remove();no(Error("network"))};document.head.append(s)})}
+function leave(text=""){
+  const n=net; net=null; if(n){clearInterval(n.beat);clearTimeout(n.wait);n.peer?.destroy()}
+  stop(); $("homePick").append($("picker")); $("lobbyMsg").textContent=""; show("home"); netSay(text);
+}
+async function enter(host){
+  if(net)return; const name=$("nick").value.trim().slice(0,20), code=host?Array.from(crypto.getRandomValues(new Uint8Array(5)),x=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[x%31]).join(""):$("codeIn").value.trim().toUpperCase();
+  if(!name){netSay("Isi namamu dulu.");return $("nick").focus()}
+  if(!host&&!/^[A-Z0-9]{5}$/.test(code)){netSay("Kode ruang terdiri dari 5 huruf atau angka.");return $("codeIn").focus()}
+  unlock(); netSay("Menghubungkan…");
+  const n=net={host,code,name,me:host?"host":null,seen:Date.now()};
+  try{await loadPeer()}catch{return net===n&&leave("Fitur online gagal dimuat. Periksa internet, lalu coba lagi.")}
+  if(net!==n)return;
+  const peer=n.peer=host?new Peer(PREFIX+code):new Peer();
+  peer.on("disconnected",()=>{if(net===n&&!peer.destroyed)setTimeout(()=>{if(net===n&&peer.disconnected&&!peer.destroyed)peer.reconnect()},2000)});
+  peer.on("error",e=>{if(net!==n)return;
+    if(e.type==="peer-unavailable")leave("Ruang tidak ditemukan. Periksa kodenya.");
+    else if(!n.ready)leave("Gagal terhubung. Coba lagi.")});
+  n.wait=setTimeout(()=>{if(net===n&&!n.ready)leave("Tidak bisa terhubung. Coba lagi atau ganti jaringan.")},20000);
+  host?openRoom(n,peer):joinRoom(n,peer);
+}
+function openRoom(n,peer){
+  n.links=new Map(); n.people=new Map([["host",{id:"host",name:n.name,score:0,streak:0,on:true}]]);
+  peer.on("open",()=>{if(net!==n||n.ready)return;n.ready=true;clearTimeout(n.wait);netSay("");$("lobbyPick").append($("picker"));sendLobby()});
+  peer.on("connection",c=>{
+    c.on("data",m=>{if(net===n&&m&&typeof m==="object"){c.seen=Date.now();hostGet(c.peer,m,c)}});
+    c.on("close",()=>net===n&&drop(c.peer,c)); c.on("error",()=>net===n&&drop(c.peer,c));
+  });
+  n.beat=setInterval(()=>{for(const [id,c] of n.links){if(Date.now()-c.seen>20000)drop(id,c);else post(c,{t:"ping"})}},4000);
+}
+function joinRoom(n,peer){
+  peer.on("open",()=>{if(net!==n||n.link)return;
+    const c=n.link=peer.connect(PREFIX+n.code,{reliable:true,serialization:"json"});
+    c.on("open",()=>c.send({t:"join",name:n.name}));
+    c.on("data",m=>{if(net===n&&m&&typeof m==="object"){n.seen=Date.now();onMsg(m)}});
+    c.on("close",()=>net===n&&leave("Sambungan ke ruang terputus."));
+  });
+  n.beat=setInterval(()=>{if(!n.ready)return;if(Date.now()-n.seen>20000)leave("Sambungan ke ruang terputus.");else post(n.link,{t:"ping"})},4000);
+}
+const post=(c,m)=>{try{if(c.open)c.send(m)}catch{}};
+function toHost(m){net.host?hostGet("host",m):post(net.link,m)}
+function toAll(m){for(const c of net.links.values())post(c,m);onMsg(m)}
+const roster=()=>[...net.people.values()].map(({id,name,score,on,gain})=>({id,name,score,on,gain:gain||0}));
+const lobbyMsg=()=>({t:"lobby",people:roster().filter(p=>p.on),music:picks.map(p=>p.label)});
+function sendLobby(){if(net.ready&&!net.game)toAll(lobbyMsg())}
+function drop(id,c){
+  if(net.links.get(id)!==c)return; net.links.delete(id); c.close();
+  const p=net.people.get(id); if(!p)return;
+  if(net.game){p.on=false;checkReady();checkAnswers()}else{net.people.delete(id);sendLobby()}
+}
+function hostGet(id,m,c){
+  const n=net, r=n.game;
+  if(m.t==="join"&&c&&!n.links.has(id)){
+    if([...n.people.values()].filter(p=>p.on).length>=MAXPEOPLE){post(c,{t:"full"});return setTimeout(()=>c.close(),500)}
+    let base=String(m.name||"Pemain").trim().slice(0,20)||"Pemain", name=base, k=2;
+    const gone=[...n.people.values()].find(p=>!p.on&&p.name===base); // masuk lagi: skor dipulihkan
+    if(gone)n.people.delete(gone.id);
+    while([...n.people.values()].some(p=>p.name===name))name=`${base} ${k++}`;
+    n.links.set(id,c); n.people.set(id,{id,name,score:gone?.score||0,streak:0,on:true});
+    post(c,{t:"you",id}); if(r)post(c,{...lobbyMsg(),busy:true});else sendLobby(); return;
+  }
+  const p=n.people.get(id); if(!p||!r||m.r!==r.n)return;
+  if(m.t==="ready"&&r.phase==="load"){r.ready.add(id);checkReady()}
+  if(m.t==="bad"&&id==="host"&&(r.phase==="load"||r.phase==="play"))hostRound();
+  if(m.t==="answer"&&r.phase==="play"&&r.cast.has(id)&&!r.answers.has(id)){
+    r.answers.set(id,{c:Number.isInteger(m.c)?m.c:-1,left:Math.min(LIMIT,Math.max(0,Number(m.left)||0))});checkAnswers()}
+}
+async function hostStart(){
+  const n=net; if(!n?.host||n.game&&n.game.phase!=="end")return;
+  const pool=await prepare(); if(net!==n)return; if(!pool)return n.game?toLobby():undefined;
+  for(const [id,p] of n.people){if(!p.on)n.people.delete(id);else Object.assign(p,{score:0,streak:0,gain:0})}
+  n.game={pool,queue:[...pool],i:0,n:0,total:Math.min(ONLINE_ROUNDS,pool.length)}; hostRound();
+}
+function toLobby(){net.game=null;for(const [id,p] of net.people)if(!p.on)net.people.delete(id);sendLobby()}
+function hostRound(){
+  const r=net.game; clearTimeout(net.wait); const t=r.queue.shift(); if(!t)return hostEnd();
+  const o=makeOptions(t,r.pool);
+  Object.assign(r,{n:r.n+1,track:t,right:o.right,phase:"load",ready:new Set(),answers:new Map(),cast:new Set([...net.people.values()].filter(p=>p.on).map(p=>p.id))});
+  net.wait=setTimeout(hostGo,7000);
+  toAll({t:"load",r:r.n,no:r.i+1,total:r.total,url:t.previewUrl,options:o.options});
+}
+const allIn=set=>[...net.game.cast].every(id=>set.has(id)||!net.people.get(id)?.on);
+function checkReady(){if(net.game?.phase==="load"&&allIn(net.game.ready))hostGo()}
+function hostGo(){const r=net.game;clearTimeout(net.wait);r.phase="play";net.wait=setTimeout(hostResult,(LIMIT+3)*1000);toAll({t:"go",r:r.n})}
+function checkAnswers(){if(net.game?.phase==="play"&&allIn(net.game.answers))hostResult()}
+function hostResult(){
+  const r=net.game; clearTimeout(net.wait); r.phase="result"; r.i++;
+  for(const p of net.people.values()){const a=r.answers.get(p.id);p.gain=points(p,a?.c===r.right,a?.left||0)}
+  const {trackName,artistName,artworkUrl100,trackViewUrl}=r.track;
+  net.wait=setTimeout(hostNext,8000);
+  toAll({t:"result",r:r.n,right:r.right,track:{trackName,artistName,artworkUrl100,trackViewUrl},people:roster(),last:r.i>=r.total});
+}
+function hostNext(){const r=net?.game;if(r?.phase!=="result")return;r.i<r.total?hostRound():hostEnd()}
+function hostEnd(){clearTimeout(net.wait);net.game.phase="end";toAll({t:"end",people:roster()})}
+
+// Pesan yang diterima setiap pemain, termasuk tuan rumah.
+function onMsg(m){
+  const n=net, people=Array.isArray(m.people)?m.people:[], mine=people.find(p=>p.id===n.me);
+  if(m.t==="you"){n.me=m.id;n.ready=true;clearTimeout(n.wait);netSay("")}
+  else if(m.t==="full")leave("Ruang sudah penuh.");
+  else if(m.t==="lobby"){
+    if(!$("game").hidden||!$("end").hidden)stop();
+    $("code").textContent=n.code; $("people").replaceChildren(...people.map(p=>{const l=el("li",p.name);if(p.id==="host")l.append(el("span","Tuan rumah"));return l}));
+    $("go").hidden=!n.host; $("music").hidden=n.host; $("music").textContent=m.music?.length?`Musik: ${m.music.join(", ")}`:"Tuan rumah sedang memilih musik.";
+    if(!n.host)$("lobbyMsg").textContent=m.busy?"Gim sedang berjalan. Kamu ikut mulai lagu berikutnya.":"Menunggu tuan rumah memulai gim.";
+    show("lobby");
+  }
+  else if(m.t==="load"&&https(m.url)&&Array.isArray(m.options)){
+    clearInterval(timer); const id=++session; n.r=m.r; n.chosen=-1; n.open=false; if(m.no===1)n.score=0;
+    drawRound(m.no,m.total,m.options.slice(0,4),onlinePick); $("score").textContent=`${n.name}: ${n.score||0}`;
+    $("state").textContent="Menyiapkan lagu untuk semua pemain…"; show("game");
+    audio.onplaying=null; audio.onerror=()=>id===session&&toHost({t:"bad",r:m.r});
+    audio.oncanplay=()=>{if(id===session){audio.oncanplay=null;toHost({t:"ready",r:m.r})}};
+    audio.src=m.url; audio.load();
+  }
+  else if(m.t==="go"&&m.r===n.r){
+    audio.oncanplay=null;
+    listen(session,()=>{n.open=true;$("state").textContent="Lagu apa ini?";countdown(l=>n.left=l,()=>onlinePick(-1))},()=>toHost({t:"bad",r:m.r}));
+  }
+  else if(m.t==="result"&&m.r===n.r&&m.track){
+    n.open=false; session++; reveal(m.right,n.chosen,m.track); n.score=mine?.score||0;
+    $("score").textContent=`${n.name}: ${n.score}`;
+    $("state").textContent=mine?.gain?`Benar! +${mine.gain}`:n.chosen<0?"Waktu habis.":"Belum tepat.";
+    $("board").replaceChildren(...rows(people,p=>`${p.score}${p.gain?` (+${p.gain})`:""}`));
+    $("next").hidden=!n.host; $("next").textContent=m.last?"Lihat hasil":"Lanjut"; $("next").onclick=hostNext;
+  }
+  else if(m.t==="end"&&people.length){
+    showEnd(people); $("again").hidden=$("back").hidden=!n.host; if(!n.host)$("best").textContent="Menunggu tuan rumah memulai gim lagi.";
+  }
+}
+function onlinePick(c){
+  const n=net; if(!n?.open)return; n.open=false; n.chosen=c; clearInterval(timer);
+  [...$("options").children].forEach((b,i)=>{b.disabled=true;if(i===c)b.setAttribute("aria-pressed",true)});
+  $("state").textContent=c<0?"Waktu habis.":"Jawaban terkunci. Menunggu pemain lain…";
+  toHost({t:"answer",r:n.r,c,left:n.left??LIMIT});
+}
+
+/* ---------- Tombol ---------- */
+$("half").onclick=()=>{if(net||!g?.open)return;g.p.half=false;$("half").hidden=true;
+  shuffle([...$("options").children].filter((b,i)=>i!==g.right)).slice(0,2).forEach(b=>{b.disabled=true;b.classList.add("gone")})};
+$("quit").onclick=()=>net?leave():(stop(),show("home"));
+$("back").onclick=()=>net?toLobby():show("home");
+$("again").onclick=()=>net?hostStart():startLocal();
+$("local").onclick=startLocal; $("go").onclick=hostStart; $("leave").onclick=()=>leave();
+$("create").onclick=()=>enter(true); $("join").onsubmit=e=>{e.preventDefault();enter(false)};
+$("search").onsubmit=e=>{e.preventDefault();addArtist()}; $("findAlbum").onclick=findAlbum;
+$("copy").onclick=async()=>{
+  const web=location.protocol==="https:", text=`Main Telinga Jeli yuk! Kode ruang: ${net.code}`+(web?`\n${location.href.split("#")[0]}#${net.code}`:"");
+  try{await navigator.clipboard.writeText(text);$("copy").textContent="Tersalin"}catch{$("copy").textContent="Gagal, salin kodenya manual"}
+  setTimeout(()=>$("copy").textContent="Salin undangan",2000)};
+{const b=el("button","Acak 4 artis");b.onclick=()=>{picks=shuffle(PRESETS).slice(0,4).map(artist);say("");drawPicks()};$("presets").append(b)}
+PRESETS.forEach(n=>{const b=el("button",n);b.pick=artist(n);b.onclick=()=>toggle(b.pick);$("presets").append(b)});
+drawPicks(); if(/^#[A-Z0-9]{5}$/i.test(location.hash))$("codeIn").value=location.hash.slice(1).toUpperCase();
+addEventListener("pagehide",()=>net?.peer?.destroy());
+addEventListener("keydown",e=>{if(!$("game").hidden&&/^[1-4]$/.test(e.key)&&!e.repeat)$("options").children[e.key-1]?.click()});
+</script>
+</body></html>
